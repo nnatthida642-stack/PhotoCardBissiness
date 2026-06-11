@@ -484,6 +484,20 @@ export default function Canvas({
                   displayedContent = employeeData.phone || el.content || '02-999-9999';
                 } else if (el.id.includes('email') || el.name.includes('เมล')) {
                   displayedContent = employeeData.email || el.content || 'hr@corp.th';
+                } else if (el.id.includes('address') || el.name.includes('ที่อยู่')) {
+                  displayedContent = employeeData.companyAddress || el.content;
+                } else if (el.id.includes('terms') || el.id.includes('term') || el.name.includes('เงื่อนไข') || el.name.includes('กฎ')) {
+                  if (el.id.includes('term1') || el.name.includes('ข้อ 1') || el.name.includes('กฎข้อ 1')) {
+                    displayedContent = employeeData.cardConditions ? `1. ${employeeData.cardConditions}` : el.content;
+                  } else if (el.id.includes('term2') || el.name.includes('ข้อ 2') || el.name.includes('กฎข้อ 2')) {
+                    displayedContent = employeeData.companyContact ? `2. ติดต่อกรณีทำหาย: ${employeeData.companyContact}` : el.content;
+                  } else if (el.id.includes('term3') || el.name.includes('ข้อ 3') || el.name.includes('กฎข้อ 3')) {
+                    displayedContent = employeeData.rfidCode ? `3. ฝังชิป RFID/NFC อ้างอิงระบบความปลอดภัย: ${employeeData.rfidCode}` : el.content;
+                  } else {
+                    displayedContent = employeeData.cardConditions || el.content;
+                  }
+                } else if (el.id.includes('rfid') || el.name.includes('ชิป') || el.name.includes('RFID')) {
+                  displayedContent = employeeData.rfidCode || el.content;
                 }
               }
 

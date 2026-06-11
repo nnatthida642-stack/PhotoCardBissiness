@@ -61,6 +61,17 @@ export interface EmployeeData {
   email?: string;
   startDate?: string;
   photo?: string; // photo base64 or source
+
+  // Company and Badge details
+  companyAddress?: string;      // ที่อยู่บริษัท (สำหรับส่งคืนกรณีทำหาย)
+  cardConditions?: string;      // เงื่อนไขการใช้บัตร / ข้อบังคับเบื้องต้น
+  companyContact?: string;      // ช่องทางติดต่อบริษัท
+  rfidCode?: string;            // รหัสแถบแม่เหล็ก หรือ ชิป RFID/NFC
+
+  // System Storage records
+  workHistory?: string;         // ประวัติการทำงาน
+  contractType?: string;        // สัญญาจ้างประเภทต่างๆ
+  idVerified?: boolean;         // จัดเก็บสำเนาบัตรประชาชนเรียบร้อยแล้ว
 }
 
 export interface EmployeeIDCard {

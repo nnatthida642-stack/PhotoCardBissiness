@@ -4,7 +4,9 @@
  */
 
 import React, { useRef } from 'react';
-import { Printer, X, Layout, FileSpreadsheet, Sparkles, HelpCircle, Eye } from 'lucide-react';
+import { Printer, X, Layout, FileSpreadsheet, Sparkles, HelpCircle, Eye, Download, Loader2 } from 'lucide-react';
+import html2canvas from 'html2canvas';
+import { jsPDF } from 'jspdf';
 import { CardSideDesign, EmployeeIDCard, EmployeeData, CardSize } from '../types';
 import { generateBarcodeSvg, generateQrCodeSvg } from '../utils';
 
@@ -25,6 +27,9 @@ export default function PrintPreview({
 }: PrintPreviewProps) {
   // Use uploaded batch records if they exist; otherwise, print the active single employee block as a fallback
   const recordsToPrint = batchRecords.length > 0 ? batchRecords : [employeeData];
+
+  // Mirror state for horizontal duplex printing: Default true so left/right flip matches up
+  const [mirrorBackColumns, setMirrorBackColumns] = React.useState<boolean>(true);
 
   // Determine Dimensions in Centimeters
   const isPortrait = design.orientation === 'portrait';
@@ -52,6 +57,88 @@ export default function PrintPreview({
 
   const pagesOfRecords = chunkRecords(recordsToPrint, cardsPerPage);
 
+  // Export to PDF States
+  const [isExporting, setIsExporting] = React.useState<boolean>(false);
+  const [progressText, setProgressText] = React.useState<string>('');
+  const [progressPercent, setProgressPercent] = React.useState<number>(0);
+
+  const handleExportAllPdf = async () => {
+    if (isExporting) return;
+    setIsExporting(true);
+    const totalPages = pagesOfRecords.length;
+    setProgressPercent(5);
+    setProgressText(`กำลังตระเตรียมหน้าพิมพ์ของพนักงานทั้งหมด ${totalPages} หน้า A4...`);
+
+    try {
+      const pdf = new jsPDF({
+        orientation: 'portrait',
+        unit: 'mm',
+        format: 'a4'
+      });
+
+      for (let pageIdx = 0; pageIdx < totalPages; pageIdx++) {
+        // FRONT
+        const stepPercentFront = Math.round(5 + (pageIdx / totalPages) * 90);
+        setProgressPercent(stepPercentFront);
+        setProgressText(`กำลังเรนเดอร์ หน้าหน้าบัตร แผ่นที่ ${pageIdx + 1}/${totalPages}... (Front)`);
+
+        const frontEl = document.getElementById(`a4-page-front-${pageIdx}`);
+        if (!frontEl) {
+          throw new Error(`ไม่พบหน้าพิมพ์ด้านหน้าแผ่นที่ ${pageIdx + 1}`);
+        }
+
+        const frontCanvas = await html2canvas(frontEl, {
+          scale: 2.2, // fine compromises for size, speed and quality
+          useCORS: true,
+          backgroundColor: '#ffffff'
+        });
+
+        const imgDataFront = frontCanvas.toDataURL('image/jpeg', 0.9);
+
+        if (pageIdx > 0 || pdf.getNumberOfPages() > 1) {
+          pdf.addPage();
+        }
+        pdf.addImage(imgDataFront, 'JPEG', 0, 0, 210, 297);
+
+        // BACK
+        const stepPercentBack = Math.round(5 + ((pageIdx + 0.5) / totalPages) * 90);
+        setProgressPercent(stepPercentBack);
+        setProgressText(`กำลังเรนเดอร์ หน้าหลังบัตร แผ่นที่ ${pageIdx + 1}/${totalPages}... (Back)`);
+
+        const backEl = document.getElementById(`a4-page-back-${pageIdx}`);
+        if (!backEl) {
+          throw new Error(`ไม่พบหน้าพิมพ์ด้านหลังแผ่นที่ ${pageIdx + 1}`);
+        }
+
+        const backCanvas = await html2canvas(backEl, {
+          scale: 2.2,
+          useCORS: true,
+          backgroundColor: '#ffffff'
+        });
+
+        const imgDataBack = backCanvas.toDataURL('image/jpeg', 0.9);
+        pdf.addPage();
+        pdf.addImage(imgDataBack, 'JPEG', 0, 0, 210, 297);
+      }
+
+      setProgressPercent(95);
+      setProgressText('กำลังผนวกโครงสร้าง PDF และดำเนินการบันทึกไฟล์...');
+
+      const filename = `Employee_ID_Cards_Full_A4_Batch_${Date.now()}.pdf`;
+      pdf.save(filename);
+
+      setProgressPercent(100);
+      setProgressText('ส่งออกเอกสาร PDF สำเร็จเรียบร้อยแล้ว!');
+      setTimeout(() => {
+        setIsExporting(false);
+      }, 1200);
+    } catch (error: any) {
+      console.error('PDF generation error:', error);
+      alert(`การบันทึก PDF ผิดพลาด: ${error?.message || error}`);
+      setIsExporting(false);
+    }
+  };
+
   // Invoke native browser print dialog
   const handleTriggerBrowserPrint = () => {
     window.print();
@@ -77,6 +164,26 @@ export default function PrintPreview({
         </div>
 
         <div className="flex items-center gap-2.5">
+          <label className="flex items-center gap-2 text-xs bg-slate-800 hover:bg-slate-750 border border-slate-700 py-2 px-3 rounded-xl cursor-pointer select-none transition-colors">
+            <input
+              type="checkbox"
+              checked={mirrorBackColumns}
+              onChange={(e) => setMirrorBackColumns(e.target.checked)}
+              className="w-4 h-4 rounded border-slate-600 text-blue-650 focus:ring-blue-500 cursor-pointer"
+            />
+            <span className="font-semibold text-slate-200">สลับคอลัมน์แถวหลังบัตร (Duplex Flip Mirror)</span>
+          </label>
+
+          <button
+            onClick={handleExportAllPdf}
+            disabled={isExporting}
+            className={`py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 disabled:bg-emerald-800/80 text-white font-bold text-xs rounded-xl shadow cursor-pointer transition-colors flex items-center gap-1.5 ${isExporting ? 'opacity-70 cursor-not-allowed' : ''}`}
+            id="pdf-sys-export-all"
+          >
+            {isExporting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
+            <span>ส่งออก PDF ({batchRecords.length > 0 ? `ทั้งหมด ${batchRecords.length} ใบ` : '1 ใบ'})</span>
+          </button>
+
           <button
             onClick={handleTriggerBrowserPrint}
             className="py-2.5 px-4 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow cursor-pointer transition-colors flex items-center gap-1.5"
@@ -169,6 +276,20 @@ export default function PrintPreview({
                               content = rec.phone || el.content || '02-999-9999';
                             } else if (el.id.includes('email') || el.name.includes('เมล')) {
                               content = rec.email || el.content || 'hr@corp.th';
+                            } else if (el.id.includes('address') || el.name.includes('ที่อยู่')) {
+                              content = rec.companyAddress || el.content || '';
+                            } else if (el.id.includes('terms') || el.id.includes('term') || el.name.includes('เงื่อนไข') || el.name.includes('กฎ')) {
+                              if (el.id.includes('term1') || el.name.includes('ข้อ 1') || el.name.includes('กฎข้อ 1')) {
+                                content = rec.cardConditions ? `1. ${rec.cardConditions}` : el.content;
+                              } else if (el.id.includes('term2') || el.name.includes('ข้อ 2') || el.name.includes('กฎข้อ 2')) {
+                                content = rec.companyContact ? `2. ติดต่อกรณีทำหาย: ${rec.companyContact}` : el.content;
+                              } else if (el.id.includes('term3') || el.name.includes('ข้อ 3') || el.name.includes('กฎข้อ 3')) {
+                                content = rec.rfidCode ? `3. ฝังชิป RFID/NFC อ้างอิงระบบความปลอดภัย: ${rec.rfidCode}` : el.content;
+                              } else {
+                                content = rec.cardConditions || el.content;
+                              }
+                            } else if (el.id.includes('rfid') || el.name.includes('ชิป') || el.name.includes('RFID')) {
+                              content = rec.rfidCode || el.content || '';
                             }
                           }
 
@@ -312,7 +433,30 @@ export default function PrintPreview({
                   id={`a4-page-back-${pageIdx}`}
                 >
                   {/* Grid Renderer BACK SIDES */}
-                  {pageRecords.map((rec, cardIdx) => {
+                  {pageRecords.map((unused_rec, cardIdx) => {
+                    let rec: EmployeeData | null = unused_rec;
+                    if (mirrorBackColumns) {
+                      const r = Math.floor(cardIdx / columns);
+                      const c_back = cardIdx % columns;
+                      const c_front = columns - 1 - c_back;
+                      const mirroredCardIdx = r * columns + c_front;
+                      rec = mirroredCardIdx < pageRecords.length ? pageRecords[mirroredCardIdx] : null;
+                    }
+
+                    if (!rec) {
+                      return (
+                        <div
+                          key={`back-card-empty-${cardIdx}`}
+                          className="relative overflow-hidden opacity-0"
+                          style={{
+                            width: `${widthCm}cm`,
+                            height: `${heightCm}cm`,
+                            boxSizing: 'border-box'
+                          }}
+                        />
+                      );
+                    }
+
                     const qrData = `https://verify-id.corp.th/emp/${rec.employeeCode || '000'}`;
                     return (
                       <div
@@ -344,6 +488,20 @@ export default function PrintPreview({
                               content = rec.phone || el.content || '02-999-9999';
                             } else if (el.id.includes('email') || el.name.includes('เมล')) {
                               content = rec.email || el.content || 'hr@corp.th';
+                            } else if (el.id.includes('address') || el.name.includes('ที่อยู่')) {
+                              content = rec.companyAddress || el.content || '';
+                            } else if (el.id.includes('terms') || el.id.includes('term') || el.name.includes('เงื่อนไข') || el.name.includes('กฎ')) {
+                              if (el.id.includes('term1') || el.name.includes('ข้อ 1') || el.name.includes('กฎข้อ 1')) {
+                                content = rec.cardConditions ? `1. ${rec.cardConditions}` : el.content;
+                              } else if (el.id.includes('term2') || el.name.includes('ข้อ 2') || el.name.includes('กฎข้อ 2')) {
+                                content = rec.companyContact ? `2. ติดต่อกรณีทำหาย: ${rec.companyContact}` : el.content;
+                              } else if (el.id.includes('term3') || el.name.includes('ข้อ 3') || el.name.includes('กฎข้อ 3')) {
+                                content = rec.rfidCode ? `3. ฝังชิป RFID/NFC อ้างอิงระบบความปลอดภัย: ${rec.rfidCode}` : el.content;
+                              } else {
+                                content = rec.cardConditions || el.content;
+                              }
+                            } else if (el.id.includes('rfid') || el.name.includes('ชิป') || el.name.includes('RFID')) {
+                              content = rec.rfidCode || el.content || '';
                             }
                           }
 
@@ -441,6 +599,41 @@ export default function PrintPreview({
         </div>
 
       </div>
+
+      {/* Dynamic PDF Generation Overlay Progress */}
+      {isExporting && (
+        <div className="fixed inset-0 bg-slate-950/85 z-[100] flex flex-col items-center justify-center p-6 backdrop-blur-sm" id="pdf-export-progress-overlay">
+          <div className="bg-slate-900 border border-slate-800 rounded-3xl p-8 max-w-md w-full shadow-2xl flex flex-col items-center text-center space-y-6">
+            <div className="relative flex items-center justify-center">
+              <div className="w-20 h-20 rounded-full border-4 border-slate-800 flex items-center justify-center">
+                <Loader2 className="w-10 h-10 text-emerald-500 animate-spin" />
+              </div>
+              <div className="absolute font-bold text-xs text-slate-300">
+                {progressPercent}%
+              </div>
+            </div>
+            
+            <div className="space-y-2 w-full">
+              <h4 className="text-white font-bold text-base">กำลังสร้างเอกสาร PDF คุณภาพสูง...</h4>
+              <p className="text-xs text-slate-400 font-medium min-h-[32px] leading-relaxed">
+                {progressText}
+              </p>
+            </div>
+            
+            {/* Progress bar container */}
+            <div className="w-full bg-slate-800 h-2 rounded-full overflow-hidden">
+              <div 
+                className="bg-emerald-500 h-full transition-all duration-300 ease-out"
+                style={{ width: `${progressPercent}%` }}
+              />
+            </div>
+
+            <div className="text-[10px] text-slate-500">
+              กรุณาเปิดหน้าต่างนี้ไว้จนกว่ากระบวนการส่งออกจะสมบูรณ์
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

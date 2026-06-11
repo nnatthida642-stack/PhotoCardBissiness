@@ -76,7 +76,14 @@ export default function App() {
     phone: '+66(0) 89 994 4645',
     email: 'nnatthida@technologycorp.com',
     photo: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?q=80&w=256&auto=format&fit=crop',
-    startDate: '100_0_0_0' // Encoding string representing photo adjustments: zoom_rotate_offsetX_offsetY
+    startDate: '100_0_0_0', // Encoding string representing photo adjustments: zoom_rotate_offsetX_offsetY
+    companyAddress: '123 ชั้น 18 อาคารพญาไท สเตชั่น ถนนพญาไท แขวงทุ่งพญาไท เขตราชเทวี กรุงเทพฯ 10400',
+    cardConditions: 'บัตรนี้เป็นทรัพย์สินของบริษัทฯ ใช้สำหรับแสดงตนเพื่อเข้า-ออกพื้นที่ทำงานอย่างปลอดภัยและลงเวลาทำงาน หากเก็บได้กรุณาส่งคืนตามที่อยู่บริษัท',
+    companyContact: 'โทร 02-123-4567 ต่อ 99 (ฝ่ายประชาสัมพันธ์/HR) หรืออีเมล hr@corp-technology.com',
+    rfidCode: 'RFID001-99446-A',
+    workHistory: 'เริ่มงานเมื่อ 01/02/2024 - ได้รับประเมินผลการทำงานยอดเยี่ยมระดับเกรด A ประจำปี 2025',
+    contractType: 'Full-Time (พนักงานประจำ)',
+    idVerified: true
   });
 
   // Batch print dataset storage
@@ -529,7 +536,19 @@ export default function App() {
           activeTemplateId={designState.themeColor}
           onSelectTemplate={handleSelectTemplate}
           employeeData={employeeData}
-          onUpdateEmployee={(updates) => setEmployeeData(prev => ({ ...prev, ...updates }))}
+          onUpdateEmployee={(updates) => {
+            setEmployeeData(prev => {
+              const updated = { ...prev, ...updates };
+              if (activeBatchIndex !== null) {
+                setBatchRecords(prevBatch => {
+                  const newBatch = [...prevBatch];
+                  newBatch[activeBatchIndex] = updated;
+                  return newBatch;
+                });
+              }
+              return updated;
+            });
+          }}
           orientation={designState.orientation}
           onChangeOrientation={handleOrientationChange}
           sizePreset={designState.sizePreset}
@@ -540,7 +559,35 @@ export default function App() {
           }}
           onChangeCustomSize={handleCustomSizeChange}
           onAddCustomElement={handleAddCustomElement}
-          onUploadBatch={(records) => setBatchRecords(records)}
+          onUploadBatch={(records, action) => {
+            setBatchRecords(records);
+            if (records.length === 0) {
+              setActiveBatchIndex(null);
+            } else if (action === 'append') {
+              const targetIdx = records.length - 1;
+              setEmployeeData(records[targetIdx]);
+              setActiveBatchIndex(targetIdx);
+            } else if (action === 'append_bulk') {
+              const targetIdx = records.length - 10;
+              const idx = targetIdx >= 0 ? targetIdx : 0;
+              setEmployeeData(records[idx]);
+              setActiveBatchIndex(idx);
+            } else if (action === 'delete') {
+              setActiveBatchIndex(prevIdx => {
+                if (prevIdx === null) return null;
+                if (prevIdx >= records.length) {
+                  const newIdx = records.length - 1;
+                  setEmployeeData(records[newIdx]);
+                  return newIdx;
+                }
+                setEmployeeData(records[prevIdx]);
+                return prevIdx;
+              });
+            } else if (action === 'load') {
+              setEmployeeData(records[0]);
+              setActiveBatchIndex(0);
+            }
+          }}
           batchRecords={batchRecords}
           onSelectBatchRecord={(rec) => {
             setEmployeeData(rec);

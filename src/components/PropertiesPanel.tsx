@@ -441,7 +441,7 @@ export default function PropertiesPanel({
           /* SCENARIO B: GLOBAL WORKSPACE SETTINGS */
           <div className="space-y-5" id="inspector-canvas-global">
             <div className="flex items-center gap-2 border-b border-slate-200 pb-3">
-              <palette className="w-4 h-4 text-blue-600" />
+              <Palette className="w-4 h-4 text-blue-600" />
               <h4 className="text-xs font-bold text-slate-800 uppercase tracking-widest">การจัดการบัตรโดยรวม</h4>
             </div>
 
