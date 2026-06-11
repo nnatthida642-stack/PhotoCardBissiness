@@ -1,0 +1,6 @@
+{
+  "name": "Employee ID Card Designer",
+  "description": "ออกแบบและพิมพ์บัตรพนักงานออนไลน์อย่างง่าย สามารถจัดพิมพ์ลงกระดาษ A4 หน้าและหลังได้ทันที พร้อมระบบอัปโหลดไฟล์ Excel และสร้าง QR Code / Barcode",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
